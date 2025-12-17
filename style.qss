@@ -1,0 +1,100 @@
+/* ---------------------------------------------------
+   FONDO GENERAL
+--------------------------------------------------- */
+#mainContainer {
+    background: qlineargradient(
+        x1: 0, y1: 0,
+        x2: 0, y2: 1,
+        stop: 0 #00FF2F,
+        stop: 1 #043D29
+    );
+}
+
+/* ---------------------------------------------------
+   QFRAME LIMPIO (antes estaba dañando la tabla)
+--------------------------------------------------- */
+QFrame {
+    background-color: #FFFFFF;
+    color: black;
+    border-radius: 20px;
+    padding: 6px 12px;
+    border: none;
+}
+
+/* ---------------------------------------------------
+   BOTONES GENERALES (AZUL MODERNO)
+--------------------------------------------------- */
+QPushButton {
+    background-color: #26ACFF;          /* Azul base */
+    color: white;
+    border-radius: 15px;
+    padding: 8px 14px;
+    font-size: 14px;
+    border: 2px solid #26ACFF;
+}
+
+/* Hover suave */
+QPushButton:hover {
+    background-color: #1E95E0;          /* Azul más oscuro */
+    border: 2px solid #1E95E0;
+}
+
+/* Click */
+QPushButton:pressed {
+    background-color: #1877B3;          /* Azul profundo */
+    border: 2px solid #1877B3;
+}
+/* ---------------------------------------------------
+   BOTONES DE LOS MESES
+--------------------------------------------------- */
+QPushButton[month="true"] {
+    background: #26ACFF;
+    color: white;
+    border-radius: 20px;
+    border: 2px solid #006FCC;
+    padding: 2px 10px; /* controla el heigth y el white de la letra de los botones
+}
+QPushButton[month="true"]:hover {
+    background-color: #26ACFF;
+}
+QPushButton[month="true"]:pressed {
+    background-color: #006FCC;
+}
+
+/* ---------------------------------------------------
+   CAMPOS DE TEXTO (Formulario)
+--------------------------------------------------- */
+QLineEdit, QComboBox, QDateEdit 
+    background: white;
+    background-border: grey;
+    color: black;
+    border-radius: 12px;
+    padding: 6px;
+    border: 2px solid #00D9FF;
+    selection-background-color: #CCE5FF;
+
+/* ---------------------------------------------------
+   TABLA
+--------------------------------------------------- */
+QTableWidget {
+    background: white;
+    color: black;
+    border-radius: 10px;
+    gridline-color: #CCCCCC;
+    selection-background-color: #8D8C8C;
+    selection-color: black;
+}
+
+/* Cabeceras */
+QHeaderView::section {
+    background-color: #000000ff;
+    color: black;
+    font-weight: bold;
+    padding: 4px;
+    border: none;
+}
+
+/* Esquina superior izquierda de la tabla */
+QTableWidget QTableCornerButton::section {
+    background-color: #E6E6E6;
+}
