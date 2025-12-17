@@ -1,0 +1,19 @@
+import openpyxl
+
+wb = openpyxl.load_workbook("bitacoras_laboratorio.xlsx")
+print("Hojas encontradas:", wb.sheetnames)
+
+def guardar_datos_en_mes(mes, datos):
+    """
+    mes: str -> 'Enero', 'Febrero', ...
+    datos: list -> ['Nombre', 'Documento', 'Correo', ...]
+    """
+
+
+    
+    if mes not in wb.sheetnames:
+        raise ValueError(f"La hoja {mes} no existe en el Excel.")
+
+    ws = wb[mes]
+    ws.append(datos)
+
