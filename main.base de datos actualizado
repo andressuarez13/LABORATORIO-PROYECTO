@@ -1,0 +1,543 @@
+from PySide6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QTableWidget, QTableWidgetItem, QLineEdit, QFrame, QDateEdit, QComboBox,QSizePolicy,
+)
+from PySide6.QtCore import QDate
+from PySide6.QtGui import QIcon
+from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFormLayout, QSizePolicy
+from PySide6.QtWidgets import QHeaderView
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.figure import Figure
+import matplotlib.pyplot as plt
+import os
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+
+
+
+
+class mainWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        
+        self.mes_actual = None
+        self.excel_path = "datos.xlsx"
+
+        # Si el archivo no existe, crearlo
+        if not os.path.exists(self.excel_path):
+            self.crear_excel()
+
+        # Cargar workbook
+        self.wb = openpyxl.load_workbook(self.excel_path)
+        self.ws = self.wb.active
+
+        # ---------------- VENTANA ----------------
+        self.setWindowTitle("Laboratorio economía circular")
+        self.setMinimumSize(1100, 650)
+        self.setObjectName("mainWindow")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+
+        main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        self.setLayout(main_layout)
+
+        container = QFrame()
+        container.setObjectName("mainContainer")
+        container.setAttribute(Qt.WA_StyledBackground, True)
+        layout_container = QVBoxLayout(container)
+        main_layout.addWidget(container)
+
+        # ---------------- TOP BAR ----------------
+        top_bar = QFrame()
+        top_bar_layout = QHBoxLayout(top_bar)
+
+        # Icono usuario
+        icon_label = QLabel()
+        icon_pix = QPixmap("ruta/icon_user.svg")
+        if not icon_pix.isNull():
+            icon_pix = icon_pix.scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            icon_label.setPixmap(icon_pix)
+        top_bar_layout.addWidget(icon_label)
+
+        # Logos
+        logo_sena = QLabel()
+        pix1 = QPixmap("sena-2.png")
+        if not pix1.isNull():
+            pix1 = pix1.scaled(120, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            logo_sena.setPixmap(pix1)
+
+        logo_cgi = QLabel()
+        pix2 = QPixmap("Logo CGI (1).png")
+        if not pix2.isNull():
+            pix2 = pix2.scaled(130, 140, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            logo_cgi.setPixmap(pix2)
+
+        logo_ecsa = QLabel()
+        pix3 = QPixmap("Logo ECSA.png")
+        if not pix3.isNull():
+            pix3 = pix3.scaled(120, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            logo_ecsa.setPixmap(pix3)
+
+        top_bar_layout.addWidget(logo_cgi)
+        top_bar_layout.addStretch()
+        top_bar_layout.addWidget(logo_sena)
+        top_bar_layout.addStretch()
+        top_bar_layout.addWidget(logo_ecsa)
+
+        layout_container.addWidget(top_bar)
+
+        # ---------------- BOTONES MESES ----------------
+        months = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        ]
+
+        months_layout = QHBoxLayout()
+        months_layout.setAlignment(Qt.AlignCenter)
+
+        for m in months:
+            btn = QPushButton(m)
+            btn.setFixedSize(90, 35)
+            btn.clicked.connect(lambda checked, mes=m: self.seleccionar_mes(mes))
+            months_layout.addWidget(btn)
+
+        btn_grafica = QPushButton("Generar gráfica")
+        btn_grafica.setFixedSize(150, 35)
+        btn_grafica.clicked.connect(self.generar_grafica)
+        months_layout.addWidget(btn_grafica)
+
+        btn_limpiar = QPushButton("Limpiar mes")
+        btn_limpiar.setFixedSize(120, 35)
+        btn_limpiar.clicked.connect(self.limpiar_excel_mes)
+        months_layout.addWidget(btn_limpiar)
+
+        layout_container.addLayout(months_layout)
+
+
+        # ---------------- TOTAL EN CÍRCULO ----------------
+        self.total_label = QLabel("0")
+        self.total_label.setAlignment(Qt.AlignCenter)
+        self.total_label.setFixedSize(130, 130)
+
+        self.total_label.setStyleSheet("""
+            QLabel {
+            background-color: #1E8449;
+            color: white;
+            font-weight: bold;
+            border-radius: 65px;
+        }
+        """)
+        
+
+        self.total_label.setText("TOTAL\n0")
+
+        # ---------------- FORMULARIO ----------------
+        form_layout = QVBoxLayout()
+
+        self.input_nombre = QLineEdit()
+        self.input_documento = QLineEdit()
+        self.input_correo = QLineEdit()
+        self.input_numTel = QLineEdit()
+        self.input_numFicha = QLineEdit()
+        self.input_visitas = QLineEdit()
+        
+
+        self.combo_ambiente = QComboBox()
+        self.combo_ambiente.addItems([
+            "601 ideación e innovación",
+            "602 diseño y prototipado",
+            "603 alistamiento y transformación"
+        ])
+
+        tablas_layout = QHBoxLayout()
+        layout_container.addLayout(tablas_layout)
+
+        # ----- CONTENEDOR DERECHO (TOTAL + FORMULARIO) -----
+        right_container = QFrame()
+        right_layout = QVBoxLayout(right_container)
+        right_layout.setSpacing(15)
+
+        right_layout.addWidget(self.total_label, alignment=Qt.AlignCenter)
+
+        self.table = QTableWidget()
+        self.table.setRowCount(1)
+        self.table.setColumnCount(9)
+        self.table.setHorizontalHeaderLabels([
+            "Nombre",
+            "Tipo de documento",
+            "Documento/identidad",
+            "Correo",
+            "Visitas",
+            "Fecha",
+            "Número tel",
+            "Ambiente",
+            "Número de ficha"
+        ])
+
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        header.setFixedHeight(55)
+        header.setMinimumSectionSize(140)
+        header.setTextElideMode(Qt.ElideNone)
+        self.table.setSizePolicy(
+        QSizePolicy.Expanding,
+        QSizePolicy.Expanding
+    )
+
+        self.table.verticalHeader().setVisible(False)
+
+        self.table.setStyleSheet("""
+        QHeaderView::section {
+            background-color: #D9D9D9;
+            color: white;
+            font-weight: bold;
+            padding: 6px;
+            border: none;
+        }
+        """)
+
+
+        tablas_layout.addWidget(self.table, stretch=3)
+        tablas_layout.addWidget(right_container, stretch=1)
+        
+        self.table.setStyleSheet("""
+    QHeaderView::section {
+        background-color: #D9D9D9;
+        color: white;
+        font-weight: bold;
+        font-size: 14px;
+        padding: 8px;
+        border: 1px solid #D9D9D9;
+    }
+
+    QTableWidget {
+        background-color: white;
+        gridline-color: #CCCCCC;
+        border: 1px solid #8D8C8C;
+    }
+
+    QTableWidget::item {
+        padding: 6px;
+    }
+""")
+
+        self.table.horizontalHeader().setFixedHeight(42)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setStyleSheet("""
+        QHeaderView::section {
+        white-space: normal;
+        padding: 6px;
+        font-size: 12px;
+        font-weight: arial;
+    }
+""")
+        
+        
+        
+
+        # ================= FORMULARIO =================
+        form_layout = QFormLayout()
+        form_layout.setSpacing(10)
+        form_layout.setContentsMargins(15, 15, 15, 15)
+        form_layout.setLabelAlignment(Qt.AlignLeft)
+        form_layout.setFormAlignment(Qt.AlignTop)
+        form_layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        form_layout.setHorizontalSpacing(20)
+
+        # ---------- CAMPOS ----------
+        def estilo_input(widget):
+            widget.setStyleSheet("""
+                background-color: #D9D9D9;
+                border: 1px solid #aaa;
+                border-radius: 12px;
+                padding: 6px 10px;
+                font-size: 13px;
+            """)
+            widget.setMinimumWidth(150)
+            widget.setMaximumHeight(28)
+            widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        self.input_nombre = QLineEdit()
+        estilo_input(self.input_nombre)
+
+        self.combo_tipo_De_Documento = QComboBox()
+        self.combo_tipo_De_Documento.addItems([
+            "Cédula de ciudadanía",
+            "Tarjeta de identidad",
+            "Cédula de extranjería",
+            "Pasaporte"
+        ])
+        estilo_input(self.combo_tipo_De_Documento)
+
+        self.input_documento = QLineEdit()
+        estilo_input(self.input_documento)
+
+        self.input_correo = QLineEdit()
+        estilo_input(self.input_correo)
+
+        self.input_visitas = QLineEdit()
+        estilo_input(self.input_visitas)
+
+        self.input_fecha = QDateEdit()
+        self.input_fecha.setCalendarPopup(True)
+        self.input_fecha.setDisplayFormat("yyyy-MM-dd")
+        estilo_input(self.input_fecha)
+
+        self.input_numTel = QLineEdit()
+        estilo_input(self.input_numTel)
+
+        self.combo_ambiente = QComboBox()
+        self.combo_ambiente.addItems([
+            "601 ideación e innovación",
+            "602 diseño y prototipado",
+            "603 alistamiento y transformación"
+        ])
+        estilo_input(self.combo_ambiente)
+
+        self.input_numFicha = QLineEdit()
+        estilo_input(self.input_numFicha)
+
+        # ---------- AGREGAR AL FORM ----------
+        form_layout.addRow("Nombre completo:", self.input_nombre)
+        form_layout.addRow("Tipo de documento:", self.combo_tipo_De_Documento)
+        form_layout.addRow("Documento de identidad:", self.input_documento)
+        form_layout.addRow("Correo:", self.input_correo)
+        form_layout.addRow("¿De dónde nos visitas?:", self.input_visitas)
+        form_layout.addRow("Fecha:", self.input_fecha)
+        form_layout.addRow("Número tel:", self.input_numTel)
+        form_layout.addRow("Ambiente de economía circular:", self.combo_ambiente)
+        form_layout.addRow("Número de ficha:", self.input_numFicha)
+
+        # ---------- BOTÓN ----------
+        btn_guardar = QPushButton("Guardar registro")
+        btn_guardar.setMinimumHeight(36)
+        btn_guardar.clicked.connect(self.guardar_registro_excel)
+        form_layout.addRow("", btn_guardar)
+
+        # ---------- CONTENEDOR ----------
+        form_widget = QFrame()
+        form_widget.setLayout(form_layout)
+        form_widget.setMinimumWidth(420)
+        form_widget.setMaximumWidth(480)
+        form_widget.setAttribute(Qt.WA_StyledBackground, True)
+
+        tablas_layout.addWidget(form_widget)
+
+        # ----------- CONTENEDOR PARA LA GRÁFICA ----------------
+        self.graph_container = QFrame()
+        self.graph_container.setObjectName("graphContainer")
+        self.graph_layout = QVBoxLayout(self.graph_container)
+        layout_container.addWidget(self.graph_container)
+    # ==========================================================
+    # MÉTODOS CORREGIDOS
+    # ==========================================================
+    def seleccionar_mes(self, mes):
+        self.mes_actual = mes
+        print("Mes seleccionado:", mes)
+
+        self.cargar_datos_mes()
+
+        total = self.calcular_total_mes()
+        self.total_label.setText(str(total))
+        self.actualizar_total()
+
+    def cargar_datos_mes(self):
+        if not self.mes_actual:
+            return
+
+        print("Cargando datos del mes:", self.mes_actual)
+
+        try:
+            wb = openpyxl.load_workbook(self.excel_path)
+
+            if self.mes_actual not in wb.sheetnames:
+                print("La hoja no existe.")
+                return
+
+            ws = wb[self.mes_actual]
+
+            self.table.setRowCount(0)
+
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                fila = self.table.rowCount()
+                self.table.insertRow(fila)
+                for col, valor in enumerate(row):
+                    self.table.setItem(fila, col, QTableWidgetItem("" if valor is None else str(valor)))
+
+            QApplication.processEvents()
+            print("Datos cargados.")
+
+        except Exception as e:
+            print("Error cargando datos:", e)
+
+    def guardar_registro_excel(self):
+        if not self.mes_actual:
+            print("Seleccione un mes antes de guardar.")
+            return
+
+        wb = openpyxl.load_workbook(self.excel_path)
+        ws = wb[self.mes_actual]
+
+        # Datos
+        nombre = self.input_nombre.text()
+        tipo_De_Documento = self.combo_tipo_De_Documento.currentText()
+        documento = self.input_documento.text()
+        correo = self.input_correo.text()
+        visitas = self.input_visitas.text()
+        fecha = self.input_fecha.date().toString("yyyy-MM-dd")
+        telefono = self.input_numTel.text()
+        ambiente = self.combo_ambiente.currentText()
+        ficha = self.input_numFicha.text()
+
+        nueva = ws.max_row + 1
+
+        ws.cell(row=nueva, column=1, value=nombre)
+        ws.cell(row=nueva, column=2, value=tipo_De_Documento)
+        ws.cell(row=nueva, column=3, value=documento)
+        ws.cell(row=nueva, column=4, value=correo)
+        ws.cell(row=nueva, column=5, value=visitas)
+        ws.cell(row=nueva, column=6, value=fecha)
+        ws.cell(row=nueva, column=7, value=telefono)
+        ws.cell(row=nueva, column=8, value=ambiente)
+        ws.cell(row=nueva, column=9, value=ficha)
+
+        wb.save(self.excel_path)
+        
+
+        print("Registro guardado correctamente.")
+
+        self.cargar_datos_mes()
+        self.generar_grafica()
+        self.actualizar_total()
+
+        total = self.calcular_total_mes()
+        self.total_label.setText(str(total))
+    def limpiar_excel_mes(self):
+        if not self.mes_actual:
+            print("Seleccione un mes.")
+            return
+
+        wb = openpyxl.load_workbook(self.excel_path)
+        ws = wb[self.mes_actual]
+
+        if ws.max_row > 1:
+            ws.delete_rows(2, ws.max_row)
+
+        wb.save(self.excel_path)
+        print("Mes limpiado.")
+        self.cargar_datos_mes()
+        self.generar_grafica()
+        self.actualizar_total()
+
+
+        self.total_label.setText("0")
+
+    def obtener_datos_excel(self):
+        wb = openpyxl.load_workbook(self.excel_path)
+        meses = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+        ]
+        valores = []
+
+        for mes in meses:
+            ws = wb[mes]
+            valores.append(ws.max_row - 1)
+
+        return meses, valores
+
+    def generar_grafica(self):
+    # LIMPIAR COMPLETAMENTE EL CONTENEDOR
+        while self.graph_layout.count():
+            item = self.graph_layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+
+        meses, valores = self.obtener_datos_excel()
+
+        fig = Figure(figsize=(10, 4.8))
+        ax = fig.add_subplot(111)
+
+        colores = ["#2ECC71", "#27AE60"] * 6
+        bars = ax.bar(meses, valores, color=colores[:len(meses)], width=0.40)
+
+        for bar in bars:
+            height = bar.get_height()
+            if height > 0:
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    height + 0.2,
+                    str(height),
+                    ha="center",
+                    va="bottom",
+                    fontsize=9
+                )
+
+        
+        ax.set_ylabel("Registros")
+
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+        ax.tick_params(axis="x", rotation=8)
+        ax.set_ylim(0, max(valores) + 2 if valores else 1)
+
+        fig.tight_layout()
+
+        self.canvas_grafica = FigureCanvas(fig)
+        self.canvas_grafica.setSizePolicy(
+        QSizePolicy.Expanding,
+        QSizePolicy.Expanding
+    )   
+        
+        self.canvas_grafica.setMinimumHeight(220)
+
+        self.graph_layout.addWidget(self.canvas_grafica, alignment=Qt.AlignCenter)
+        self.canvas_grafica.draw()
+
+    def calcular_total_mes(self):
+        wb = openpyxl.load_workbook(self.excel_path)
+
+        if self.mes_actual not in wb.sheetnames:
+            return 0
+
+        ws = wb[self.mes_actual]
+
+        # Fila 1 = encabezados
+        total = ws.max_row - 1
+
+        return max(total, 0)
+    
+    def actualizar_total(self):
+        total = self.calcular_total_mes()
+
+        self.total_label.setText(
+            f"""
+            <p align="center" style="margin:0;">
+                <span style="font-size:11pt; font-weight:600;">TOTAL</span><br>
+                <span style="font-size:28pt; font-weight:700;">{total}</span>
+            </p>
+            """
+        )
+                    
+
+
+# ------------------------- APP -------------------------
+app = QApplication([])
+
+with open("style.qss", "r", encoding="utf-8") as f:
+    estilo = f.read()
+    print("Estilo cargado:", len(estilo))
+
+app.setStyleSheet(estilo)
+
+window = mainWindow()
+window.show()
+app.exec()
